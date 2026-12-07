@@ -13,9 +13,10 @@
 | 当前状态 | 本仓库入口 |
 | --- | --- |
 | 已实现 · 采集、裁剪、录像、选段抽帧 | 从仓库根目录导入 `camera`；`python -m camera check` 检查设备，`python test/camera_recorder.py` 打开测试录像拍摄窗口。[公开接口](camera/__init__.py) · [采集工具说明](camera/README.md) |
-| 当前工具限制 · 固定标签 | `python -m camera collect` 目前只引导采集四个示例类别，导出工具也只接受代码中列出的训练标签。丁待接入项目传来的类别 ID；「现场自定义」是交付目标。[采样入口](camera/__main__.py) · [标签校验](camera/video.py) |
-| 待实现 · 无摄像头联调 | 丁提供录像帧源，丙在开发入口选择摄像头或文件。下文 §5.3 给出双方共用的帧格式和目前可运行的读帧示例。 |
-| 待实现 · 客户端和后端 | 丙负责项目内新增手势、示教、编辑触发规则及绑定程序的界面和统一入口 `main.py`；乙负责类别与动作配置、训练、推理、触发和项目持久化。 |
+| 当前工具限制 · 固定标签 | `python -m camera collect` 只引导采集四个示例类别，导出工具也只接受代码里列出的训练标签。丙在客户端先按未标注方式导出选段，再把清单改写为项目 `classId` 并转成乙要求的整数帧号；丁接入项目类别 ID 后可直接替换。[采样入口](camera/__main__.py) · [选段桥接](frontend/dataset.py) |
+| 已实现 · 无摄像头联调 | `python main.py --source video --video fixtures/test-videos/thumb-up-label.avi` 用录像代替摄像头，录制、选段、打标签、训练、预览与回放走同一套代码。[录像帧源](frontend/frame_source.py) · §5.3 给出双方共用的帧格式。 |
+| 已实现 · 系统后端 | 乙：项目配置、样本校验、特征、训练、版本、会话、状态机、规则、程序启动、事件与验收导出。接口、依赖与联调命令见下文 §5.4。 |
+| 已实现 · 桌面客户端 | 丙：PySide6 界面与统一入口 `main.py`，串联示教、规则、训练、预览、实控与事件回标；`scripts/build-client.ps1` 产出 Windows 目录模式发布包。[界面](frontend/window.py) · [集成层](frontend/service.py) · [客户端说明](frontend/README.md) · [丙侧联调记录](results/client-check.md) |
 
 ## 1. 用户定义的规则与课堂示例
 
@@ -161,7 +162,7 @@ finally:
     video.release()
 ```
 
-**待接入客户端的行为。** 丁将连续解码封装为可替换的录像帧源，开发入口选文件时跳过摄像头初始化。选第一条时，丙将帧流接入「录制示教」界面，让测试人员实际操作录制、停止、选段和打标签。切换到第二条时保留项目标签、已启用模型和动作绑定，重置帧号与触发状态，按媒体时间预览并走约 100 毫秒一次的实时推理提交入口。乙按帧时间判断超时，录像中的绑定命中返回 `PREVIEW`。片尾释放文件并结束会话。
+**客户端已实现的行为。** `frontend/frame_source.py` 提供摄像头与录像两种帧源，接口与 `camera.CameraStream` 一致，开发入口 `main.py --source video` 时跳过摄像头初始化。选第一条时，帧流接入「录制示教」界面，测试人员实际操作录制、停止、选段和打标签。切换到第二条时保留项目标签、已启用模型和动作绑定，按媒体时间预览并走约 100 毫秒一次的推理提交入口；乙按帧时间判断超时，录像中的绑定命中返回 `PREVIEW`。片尾释放文件并结束会话。取景框换算、镜像与留白见 `frontend/geometry.py`。
 
 下表中的 `camera` 采集与裁剪接口已经可用；项目管理、训练、触发和会话方法已在 `backend/` 实现，丙按同一签名接入，使用方式见 5.4。
 
@@ -306,7 +307,7 @@ report.export_acceptance(pid, performance=sessions.get_performance())
 
 ## 6. 测试与验收
 
-开发联调时，丙可以只用录像验证取景和裁剪；乙要核对某个动作的识别结果时，加载已示教该类别并绑定对应规则的测试项目，再用同一录像提供输入帧。现场验收从空白项目和真实摄像头开始，由操作者临时定义一个课堂示例之外的手势和一个新的响应动作。正式测量记录所用的模型版本、规则、运行参数和计算设备。
+开发联调时，丙可以只用录像验证取景和裁剪；乙要核对某个动作的识别结果时，加载已示教该类别并绑定对应规则的测试项目，再用同一录像提供输入帧。丙侧的完整链路（新建项目 → 导入样本 → 后台训练 → 启用版本 → 录像预览会话 → 事件回标 → 验收导出）可用 `python scripts\ui_e2e_check.py` 在无摄像头条件下自检，结果见[丙侧联调记录](results/client-check.md)。现场验收从空白项目和真实摄像头开始，由操作者临时定义一个课堂示例之外的手势和一个新的响应动作。正式测量记录所用的模型版本、规则、运行参数和计算设备。
 
 | 测试样例 | 预期结果 |
 | --- | --- |
@@ -354,8 +355,8 @@ report.export_acceptance(pid, performance=sessions.get_performance())
 ## 8. 项目交付与课堂演示
 
 ```text
-main.py                     计划新增的桌面入口，组装窗口、采集与后端模块
-frontend/                   PySide6 窗口、预览控件、示教和控制面板
+main.py                     桌面入口，组装窗口、采集与后端模块
+frontend/                   PySide6 窗口、预览控件、示教/规则/训练/控制面板与集成层
 backend/                    Python 模型训练与推理、会话、状态机和程序启动
 camera/                     OpenCV 摄像头采集、录像、裁剪与抽帧
 models/mobilenetv3-small/   本地 SavedModel、来源及校验信息
@@ -364,12 +365,13 @@ test/camera_recorder.py     已实现的测试录像录制窗口
 fixtures/local/             本地拍摄目录，受 Git 忽略
 fixtures/test-videos/       实拍测试录像，供标注与回放
 fixtures/shared/test-videos/  约定的共享录像位置，供开发时替代摄像头
+projects/                   本地项目数据（项目配置、示教原片、样本、版本、事件），受 Git 忽略
 results/                    验收记录、事件 CSV 与本机性能记录
-scripts/                    首次安装、构建和本地启动脚本
+scripts/                    首次安装、构建、本地启动，以及乙/丙各自的端到端检查
 README.md                   安装、权重准备、操作和复现步骤
 ```
 
-**开发启动。** 实现后，在 Windows 开发机安装锁定版本的依赖，将校验过的 SavedModel 放入 `models/mobilenetv3-small/`，将示例程序放入 `demo-programs/`。从项目根目录运行 `python main.py`，三个模块共用这一个启动入口。
+**开发启动。** 在 Windows 开发机安装锁定版本的依赖（`scripts/install-client.ps1` 会同时装 `backend/`、`camera/` 与 `frontend/` 的依赖），将校验过的 SavedModel 放入 `models/mobilenetv3-small/`（仓库已带），将示例程序放入 `demo-programs/`。先运行 `python main.py --check` 核对解释器、依赖、模型与后端状态，再从项目根目录运行 `python main.py`；没有摄像头时用 `python main.py --source video --video fixtures/test-videos/thumb-up-label.avi`。三个模块共用这一个启动入口，客户端内部结构与联调方式见 [frontend/README.md](frontend/README.md)。
 
 **发布与验收。** 在 Windows 上用 PyInstaller 的目录模式（`--onedir`）构建，随主程序分发 Python 运行环境、Qt 平台插件、OpenCV 与 TensorFlow 所需库、本地模型和示例程序。客户端按发布目录定位资源，再将示例程序路径解析为绝对路径，供第 5.2 节的启动模块使用。用户解压整个目录并双击主程序。丁在演示机断网后按第 6 节验收并归档结果。[PyInstaller 目录模式](https://pyinstaller.org/en/stable/operating-mode.html)
 

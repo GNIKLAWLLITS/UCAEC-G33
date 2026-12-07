@@ -3,3 +3,11 @@ __pycache__/
 projects/
 fixtures/local/
 *.avi
+
+# 丙的客户端：构建与打包产物
+build/
+dist/
+*.spec
+
+# 本地协作工具数据（不入库）
+.workbuddy/

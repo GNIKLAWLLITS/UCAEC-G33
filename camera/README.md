@@ -75,6 +75,8 @@ finally:
 
 `frame.t_ms` 是采集时的单调时钟毫秒。每个消费者保存自己的上一帧编号，调用 `wait_for_frame(after_id)` 取得更新的画面，处理慢时直接取最新帧。原帧和裁剪帧均为只读 BGR `uint8` 数组，在调用方持有引用期间有效。取景框坐标依次为左、上、右、下，范围 0 到 1，相对于原帧。预览镜像、留白和缩放由丙换算。录像保留完整原画面，录制期间可继续从同一采集流取预览帧。
 
+客户端已经按这个约定接好：`frontend/frame_source.py` 把摄像头包装成帧源，同一对象供预览、录制和推理共用；没有摄像头时用 `VideoSource` 按媒体时间回放 `*-label.avi` 或 `*-live.avi`，接口与摄像头一致。界面侧的分工与运行方式见[客户端说明](../frontend/README.md)。
+
 ## 乙接离线图片组
 
 `export_clip(video, output, *, clip_id, label, split, roi, start_ms, end_ms, sample_hz)` 返回清单路径。清单是 UTF-8 JSON 数组，以下为一条记录。

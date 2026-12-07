@@ -1,0 +1,4 @@
+# 桌面界面依赖（丙）
+# 后端依赖见 backend/requirements.txt（TensorFlow / Keras / NumPy / OpenCV），
+# 采集依赖见 camera/requirements.txt；三者装在同一解释器里，scripts/install-client.ps1 会一起安装。
+PySide6-Essentials==6.8.3
